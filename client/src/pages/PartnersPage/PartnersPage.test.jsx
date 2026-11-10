@@ -26,7 +26,7 @@ test('loads the published partners page and splits logos from text-only entries'
   const { container } = render(<PartnersPage />);
   expect(screen.getByText('Загружаем материалы…')).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Партнёры фонда' })).toBeInTheDocument();
-  expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/public/pages/GENERAL/partners'), expect.any(Object));
+  expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/public/pages/ABOUT/nashi-partnery'), expect.any(Object));
 
   const logos = screen.getByRole('list', { name: 'Партнёры с логотипами' });
   expect(within(logos).getAllByRole('listitem')).toHaveLength(1);
@@ -62,4 +62,47 @@ test('uses the canonical partners route in search, navigation and information li
   await expect(contentRepository.navigation()).resolves.toMatchObject([{ to: '/partners' }]);
   fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ data: { items: [{ title: 'Партнёры', slug: 'partners' }] } }) });
   await expect(contentRepository.list('generalPages')).resolves.toMatchObject([{ to: '/partners' }]);
+});
+
+test('reads the published legacy paragraph list and preserves its thank-you message', async () => {
+  fetch.mockResolvedValue({ ok: true, json: async () => ({ data: {
+    id: 'legacy', title: 'Наши партнеры', body: { type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Наши партнеры:' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '•' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '• Холдинг «SK Development»' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '• Кондитерский Дом «Куликовский»' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Спасибо всем, кто помогает детям!' }] },
+    ] },
+  } }) });
+  render(<PartnersPage />);
+  const region = await screen.findByRole('region', { name: 'Наши партнёры' });
+  expect(within(region).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+    'Холдинг «SK Development»', 'Кондитерский Дом «Куликовский»',
+  ]);
+  expect(screen.getByText('Спасибо всем, кто помогает детям!')).toBeInTheDocument();
+  expect(region).not.toHaveTextContent('Спасибо всем');
+  expect(screen.queryByRole('list', { name: 'Партнёры с логотипами' })).not.toBeInTheDocument();
+});
+
+test('falls back to the newer GENERAL page only when the legacy page is absent', async () => {
+  fetch.mockResolvedValueOnce({ ok: false, status: 404 });
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ data: {
+    id: 'new', title: 'Партнёры', body: { type: 'doc', content: [heading('Новый партнёр')] },
+  } }) });
+  render(<PartnersPage />);
+  expect(await screen.findByText('Новый партнёр')).toBeInTheDocument();
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    expect.stringContaining('/public/pages/ABOUT/nashi-partnery'),
+    expect.stringContaining('/public/pages/GENERAL/partners'),
+  ]);
+});
+
+test('organization listings use the canonical partner address', async () => {
+  fetch.mockResolvedValue({ ok: true, json: async () => ({ data: { items: [
+    { title: 'Наши партнеры', group: 'ABOUT', slug: 'nashi-partnery' },
+    { title: 'Команда', group: 'ABOUT', slug: 'team' },
+  ] } }) });
+  expect(await contentRepository.list('organizationSections')).toMatchObject([
+    { to: '/partners' }, { to: '/who-we/team' },
+  ]);
 });

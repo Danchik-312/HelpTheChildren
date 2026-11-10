@@ -5,7 +5,12 @@ import PublicationFormPage, { normalizeBody, publicationSignature } from './Publ
 
 vi.mock('../api/contentApi', () => ({ publicationsApi: { get: vi.fn(), create: vi.fn(), update: vi.fn(), publish: vi.fn(), unpublish: vi.fn() }, categoriesApi: { list: vi.fn() } }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ canPublish: () => true }) }));
-vi.mock('../components/RichTextEditor', () => ({ default: ({ value, onChange }) => <div><span>{value.content?.[0]?.content?.[0]?.text}</span><button type="button" onClick={() => onChange({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Новый текст' }] }] })}>Изменить текст</button></div> }));
+vi.mock('../components/RichTextEditor', () => ({
+  default: ({ value, onChange }) => <div>
+    <span>{value.content?.[0]?.content?.[0]?.text}</span>
+    <button type="button" onClick={() => onChange(formattedBody)}>Изменить текст</button>
+  </div>,
+}));
 vi.mock('../components/MediaPicker', () => ({
   default: ({ onChange, onClose, excludedIds }) => <div role="dialog">
     {['photo-1', 'photo-2'].filter(id => !excludedIds.includes(id)).map(id => <button type="button" key={id} onClick={() => {
@@ -28,6 +33,18 @@ const publication = {
   coverMediaId: null, coverMedia: null, status: 'DRAFT', version: 3,
 };
 
+const formattedBody = {
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{
+    type: 'text', text: 'Новый текст', marks: [
+      { type: 'bold' },
+      { type: 'link', attrs: { href: '/who-we' } },
+      { type: 'textColor', attrs: { color: '#DC6601' } },
+      { type: 'fontFamily', attrs: { family: 'georgia' } },
+    ],
+  }] }],
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   categoriesApi.list.mockResolvedValue({ items: [{ id: 'category-1', name: 'Помощь детям', slug: 'help' }] });
@@ -44,19 +61,43 @@ test('считает эквивалентный JSON Tiptap с другим по
   expect(publicationSignature(fromApi)).toBe(publicationSignature(fromEditor));
 });
 
-test('загружает JSON и сохраняет изменённый черновик через API', async () => {
-  publicationsApi.get.mockResolvedValue(publication);
-  publicationsApi.update.mockImplementation((_id, payload) => Promise.resolve({ ...publication, ...payload, version: 4 }));
-  render(<PublicationFormPage />);
+test('сохраняет форматирование при повторном открытии, изменении и публикации', async () => {
+  let saved = publication;
+  publicationsApi.get.mockImplementation(async () => saved);
+  publicationsApi.update.mockImplementation(async (_id, payload) => {
+    saved = { ...saved, ...payload, version: saved.version + 1 };
+    return saved;
+  });
+  publicationsApi.publish.mockImplementation(async () => {
+    saved = { ...saved, status: 'PUBLISHED', version: saved.version + 1 };
+    return saved;
+  });
+  const form = render(<PublicationFormPage />);
   expect(await screen.findByText('Старый текст')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Изменить текст' }));
   expect(screen.getByText('Есть несохранённые изменения')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
   await waitFor(() => expect(publicationsApi.update).toHaveBeenCalledWith('publication-1', expect.objectContaining({
     version: 3,
-    body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Новый текст' }] }] },
+    body: formattedBody,
   })));
   await waitFor(() => expect(screen.queryByText('Есть несохранённые изменения')).not.toBeInTheDocument());
+
+  form.unmount();
+  render(<PublicationFormPage />);
+  expect(await screen.findByText('Новый текст')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Заголовок'), { target: { value: 'Обновлённая новость' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
+  await waitFor(() => expect(publicationsApi.update).toHaveBeenLastCalledWith('publication-1', expect.objectContaining({
+    version: 4,
+    body: formattedBody,
+  })));
+  const publish = screen.getByRole('button', { name: 'Опубликовать' });
+  await waitFor(() => expect(publish).toBeEnabled());
+  fireEvent.click(publish);
+  await screen.findByRole('button', { name: 'Снять с публикации' });
+  expect(publicationsApi.publish).toHaveBeenCalledWith('publication-1', 5);
+  expect(saved.body).toEqual(formattedBody);
 });
 
 test('публикует и снимает с публикации через API с актуальной версией', async () => {

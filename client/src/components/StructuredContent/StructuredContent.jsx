@@ -1,4 +1,5 @@
 import React from 'react';
+import { fontStack, isTextColor } from '../../services/textTypography';
 import styles from './StructuredContent.module.css';
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '');
@@ -33,10 +34,27 @@ function imageSource(attrs) {
     : null;
 }
 
+function readTypographyMark(mark) {
+  if (!onlyKeys(mark, ['type', 'attrs'])) return null;
+  const { type, attrs } = mark;
+  if (type === 'textColor' && onlyKeys(attrs, ['color'])
+    && isTextColor(attrs.color)) {
+    return { color: attrs.color };
+  }
+  if (type === 'fontFamily' && onlyKeys(attrs, ['family'])) {
+    const fontFamily = fontStack(attrs.family);
+    if (fontFamily) return { fontFamily };
+  }
+  return null;
+}
+
 function applyMarks(children, marks) {
   if (marks === undefined) return children;
   if (!Array.isArray(marks) || marks.length > 8) return null;
+  const typography = Object.assign({}, ...marks.map(readTypographyMark));
+  const text = Object.keys(typography).length ? <span style={typography}>{children}</span> : children;
   return marks.reduce((result, mark) => {
+    if (mark?.type === 'textColor' || mark?.type === 'fontFamily') return result;
     if (!mark || !['bold', 'italic', 'link'].includes(mark.type)) return null;
     if (mark.type === 'bold' || mark.type === 'italic') {
       if (!onlyKeys(mark, ['type'])) return null;
@@ -46,7 +64,7 @@ function applyMarks(children, marks) {
     const href = safeHref(mark.attrs.href);
     if (!href || (mark.attrs.target != null && !['_self', '_blank'].includes(mark.attrs.target)) || (mark.attrs.class != null)) return null;
     return <a href={href} target={mark.attrs.target === '_blank' ? '_blank' : undefined} rel={mark.attrs.target === '_blank' ? 'noopener noreferrer' : undefined}>{result}</a>;
-  }, children);
+  }, text);
 }
 
 function renderNode(node, key) {

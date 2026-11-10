@@ -1,0 +1,15 @@
+.description {
+  padding: 36px 32px;
+}
+
+.description > p + p {
+  margin-top: .75em;
+}
+
+@media (max-width: 1023px) {
+  .description { padding: 28px 24px; }
+}
+
+@media (max-width: 767px) {
+  .description { padding: 20px 0; }
+}

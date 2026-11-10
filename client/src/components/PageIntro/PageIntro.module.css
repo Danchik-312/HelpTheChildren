@@ -1,4 +1,5 @@
 .section {
+  --color-heading: var(--color-heading-on-accent, var(--color-on-accent));
   padding-block: clamp(24px, 3.5vw, 56px) clamp(20px, 2.5vw, 36px);
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -7,7 +8,7 @@
 .container { opacity: 0; transform: translateY(32px); transition: opacity 500ms ease-in-out, transform 500ms ease; }
 .visible { opacity: 1; transform: translateY(0); }
 
-.copy { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.copy { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; min-width: 0; overflow-wrap: anywhere; }
 .title { grid-column: 1 / -1; max-width: 1000px; font-size: clamp(30px, 4vw, 64px); line-height: 1.08; letter-spacing: -.04em; }
 .description { grid-column: 2 / -1; max-width: 800px; font-size: clamp(17px, 1.5vw, 24px); line-height: 1.4; letter-spacing: -.02em; }
 .compact .description { max-width: 650px; }
@@ -19,10 +20,10 @@
 .image.naturalImage { width: auto; max-width: 100%; height: auto; max-height: clamp(180px, 23vw, 320px); object-fit: contain; }
 
 @media (max-width: 767px) {
-  .copy, .withImage .container { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .copy, .withImage .container { grid-template-columns: minmax(0, 1fr); }
+  .withImage .container { gap: 12px; }
   .description, .action { grid-column: 1; }
   .title { letter-spacing: -.025em; }
-  .withImage .copy { gap: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) { .container { opacity: 1; transform: none; transition: none; } }

@@ -15,8 +15,8 @@
 .childLink { display: flex; flex-direction: column; width: 100%; height: 100%; }
 .photo { flex: 0 0 auto; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .cardContent { display: flex; flex: 1; flex-direction: column; min-height: 238px; border-top: 1px solid var(--color-border); padding: 20px; }
-.name { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; font: 500 24px/29px var(--font-editorial); transition: color var(--transition-default); }
-.disease { display: -webkit-box; margin-top: 14px; overflow: hidden; color: var(--color-text-secondary); -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; font-size: 16px; line-height: 22px; }
+.name { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; font: 500 24px/29px var(--font-heading, var(--font-editorial)); transition: color var(--transition-default); }
+.disease { display: -webkit-box; margin-top: 14px; overflow: hidden; color: var(--color-text-secondary); font-family: var(--font-secondary, inherit); -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; font-size: 16px; line-height: 22px; }
 .help { align-self: flex-start; width: fit-content; margin-top: auto; padding-top: 20px; color: var(--color-primary); border-bottom: 1px solid currentColor; }
 .childLink:focus-visible .name { color: var(--color-primary); }
 .more { margin-top: 40px; }

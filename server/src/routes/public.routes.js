@@ -10,7 +10,7 @@ import { sitePublicRouter } from '../modules/site/site.routes.js';
 export const publicRouter = Router();
 const infoPageRouteBases = Object.freeze({ ABOUT: '/who-we', GIVE_HELP: '/give-help', GET_HELP: '/get-help', GENERAL: '/information' });
 export function infoPagePublicUrl(page) {
-  if (page.group === 'GENERAL' && page.slug === 'partners') return '/partners';
+  if ((page.group === 'GENERAL' && page.slug === 'partners') || (page.group === 'ABOUT' && page.slug === 'nashi-partnery')) return '/partners';
   const base = infoPageRouteBases[page.group];
   return base ? `${base}/${page.slug}` : null;
 }

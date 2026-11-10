@@ -4,6 +4,8 @@ import { useAuth } from '../auth/AuthContext';
 import MediaPicker from '../components/MediaPicker';
 import PrivateMediaPreview from '../components/PrivateMediaPreview';
 import RichTextEditor from '../components/RichTextEditor';
+import PartnersEditor from '../components/PartnersEditor';
+import { isPartnersPage } from '../components/partnerDocument';
 import { editableData, normalizeDocument, resourceDefinitions } from './contentResources';
 import { contentFormError } from './contentFormError';
 import styles from './Resource.module.css';
@@ -12,6 +14,7 @@ const nullable = value => value?.trim() || null;
 const toDateInput = value => value ? String(value).slice(0, 10) : '';
 function ResourceFields({ resource, form, setField, disabled }) {
   const definition = resourceDefinitions[resource];
+  const isPartners = resource === 'pages' && isPartnersPage(form);
   return <div className={styles.formGrid}>
     {resource === 'projects' && <><label><span>Тип</span><select value={form.kind} onChange={e => setField('kind', e.target.value)}><option value="PROJECT">Проект</option><option value="PROGRAM">Программа</option><option value="INITIATIVE">Инициатива</option></select></label><label><span>Состояние проекта</span><select value={form.projectState} onChange={e => setField('projectState', e.target.value)}><option value="PLANNED">Планируется</option><option value="ACTIVE">Активен</option><option value="COMPLETED">Завершён</option></select></label></>}
     {resource === 'pages' && <label><span>Группа</span><select required value={form.group} onChange={e => setField('group', e.target.value)}><option value="ABOUT">О нас</option><option value="GIVE_HELP">Хочу помочь</option><option value="GET_HELP">Нужна помощь</option><option value="GENERAL">Общее</option></select></label>}
@@ -25,10 +28,10 @@ function ResourceFields({ resource, form, setField, disabled }) {
     {resource === 'children' && <><label><span>Публичное обозначение возраста</span><input maxLength="80" value={form.publicAgeLabel || ''} onChange={e => setField('publicAgeLabel', nullable(e.target.value))} /></label><label><span>Порядок</span><input type="number" min="0" max="100000" value={form.sortOrder} onChange={e => setField('sortOrder', Number(e.target.value))} /></label><label className={styles.full}><span>Разрешённое описание здоровья</span><textarea maxLength="1000" value={form.approvedHealthSummary || ''} onChange={e => setField('approvedHealthSummary', nullable(e.target.value))} /></label><label className={styles.full}><span>Причина поддержки</span><textarea maxLength="1000" value={form.supportReason} onChange={e => setField('supportReason', e.target.value)} /></label></>}
     {resource === 'projects' && <><label><span>Начало</span><input type="date" value={toDateInput(form.startsAt)} onChange={e => setField('startsAt', e.target.value || null)} /></label><label><span>Завершение</span><input type="date" value={toDateInput(form.endsAt)} onChange={e => setField('endsAt', e.target.value || null)} /></label></>}
     {['projects', 'pages'].includes(resource) && <label><span>Порядок</span><input type="number" min="0" max="100000" value={form.sortOrder} onChange={e => setField('sortOrder', Number(e.target.value))} /></label>}
-    <div className={styles.full}><span className={styles.fieldLabel}>{resource === 'children' ? 'История ребёнка' : 'Содержание'}</span><RichTextEditor value={form[definition.bodyField]} onChange={value => setField(definition.bodyField, value)} disabled={disabled} /><small className={styles.fieldHint}>Хранится как структурированный JSON; произвольный HTML не принимается.</small>
-      {resource === 'pages' && form.group === 'GENERAL' && form.slug === 'partners' && <small className={styles.fieldHint}>
-        Укажите название каждого партнёра отдельным заголовком. Сразу после заголовка можно вставить логотип из медиатеки, если его принадлежность организации подтверждена.
-      </small>}
+    <div className={styles.full}>
+      {isPartners
+        ? <PartnersEditor value={form.body} title={form.title} onChange={body => setField('body', body)} disabled={disabled} />
+        : <><span className={styles.fieldLabel}>{resource === 'children' ? 'История ребёнка' : 'Содержание'}</span><RichTextEditor value={form[definition.bodyField]} onChange={value => setField(definition.bodyField, value)} disabled={disabled} /></>}
     </div>
     {resource === 'stories' && <label className={`${styles.full} ${styles.check}`}><input type="checkbox" disabled={disabled || Boolean(form.consentConfirmedAt)} checked={Boolean(form.consentConfirmed)} onChange={e => setField('consentConfirmed', e.target.checked)} /><span>{form.consentConfirmedAt ? 'Согласие на публикацию истории подтверждено' : 'Подтверждаю наличие согласия на публикацию истории'}</span></label>}
   </div>;

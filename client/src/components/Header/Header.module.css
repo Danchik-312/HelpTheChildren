@@ -1,4 +1,4 @@
-.header { position: sticky; top: 0; z-index: 10; }
+.header { position: sticky; top: 0; z-index: 10; font-family: var(--font-header-footer, var(--font-default)); }
 .surface { position: relative; z-index: 12; width: 100%; background: var(--color-brand-orange); color: var(--color-on-brand-orange); border-bottom: 1px solid rgb(35 27 22 / 35%); }
 .container { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(12px, 2vw, 32px); padding-block: 4px; }
 .brand { min-width: 0; display: flex; align-items: center; gap: 40px; color: var(--color-on-brand-orange); }
@@ -11,7 +11,7 @@
   transition: opacity var(--transition-default);
 }
 .logoImage { display: block; width: 88px; height: 88px; object-fit: contain; }
-.organizationName { display: grid; gap: 1px; color: var(--color-on-brand-orange); font-size: clamp(20px, 1.2vw, 22px); font-weight: 400; line-height: 1.2; white-space: nowrap; }
+.organizationName { display: grid; gap: 1px; font-size: clamp(20px, 1.2vw, 22px); font-weight: 400; line-height: 1.2; white-space: nowrap; }
 .logoFrame { display: block; overflow: hidden; }
 .logoImage { transform: scale(1.12); }
 .caption { margin: 0; text-align: center; font-size: clamp(14px, 1.1vw, 17px); line-height: 1.35; }
@@ -32,7 +32,7 @@
 .helpLink { display: flex; align-items: center; gap: 12px; color: var(--color-on-brand-orange); transition: color var(--transition-default), opacity var(--transition-default); }
 .helpLink img { width: 24px; }
 .helpLink img { filter: brightness(0) invert(var(--brand-icon-invert, 0)); }
-.panel { position: absolute; inset: 100% 0 auto; background: var(--color-surface); color: var(--color-text-primary); max-height: calc(100dvh - var(--header-height, 120px)); overflow-y: auto; overscroll-behavior: contain; padding-block: 40px 48px; box-shadow: 0 12px 20px var(--color-shadow); opacity: 0; visibility: hidden; transform: translateY(-16px); transition: transform 300ms ease-in, opacity 150ms ease, visibility 0s linear 300ms; }
+.panel { position: absolute; inset: 100% 0 auto; background: var(--color-surface); color: var(--color-header-footer-on-surface, #231b16); max-height: calc(100dvh - var(--header-height, 120px)); overflow-y: auto; overscroll-behavior: contain; padding-block: 40px 48px; box-shadow: 0 12px 20px var(--color-shadow); opacity: 0; visibility: hidden; transform: translateY(-16px); transition: transform 300ms ease-in, opacity 150ms ease, visibility 0s linear 300ms; }
 .panelOpen { opacity: 1; visibility: visible; transform: translateY(0); transition-delay: 0s; }
 .backdrop { position: fixed; inset: 0; z-index: 11; display: block; border: 0; padding: 0; background: rgb(51 51 51 / 55%); opacity: 0; visibility: hidden; cursor: default; transition: opacity 150ms ease, visibility 0s linear 150ms; }
 .backdropVisible { opacity: 1; visibility: visible; transition-delay: 0s; }
@@ -40,10 +40,10 @@
 .panelOpen .navigation { opacity: 1; transform: translateY(0); transition-delay: 200ms; }
 .navigation a { width: fit-content; transition: color var(--transition-default); }
 .navigation a:focus-visible, .navigation a:active { color: var(--color-primary-hover); }
-.searchInput { width: 100%; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: transparent; padding: 12px 0 16px; margin-bottom: 32px; font: 500 30px/40px var(--font-editorial); appearance: none; }
-.searchInput::placeholder { color: var(--color-text-secondary); opacity: 1; }
-.panel p { max-width: 680px; margin-top: 28px; color: var(--color-text-secondary); }
-.skipLink { position: absolute; top: -100px; padding: 12px; background: var(--color-background); color: var(--color-text-primary); }
+.searchInput { width: 100%; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: transparent; padding: 12px 0 16px; margin-bottom: 32px; font: 500 30px/40px var(--font-header-footer, var(--font-editorial)); appearance: none; }
+.searchInput::placeholder { color: var(--color-header-footer-on-surface, #5f534a); opacity: 1; }
+.panel p { max-width: 680px; margin-top: 28px; color: var(--color-header-footer-on-surface, #5f534a); }
+.skipLink { position: absolute; top: -100px; padding: 12px; background: var(--color-background); color: var(--color-header-footer-on-surface, #231b16); }
 .skipLink:focus { top: 8px; z-index: 20; }
 .header :focus-visible { outline-offset: 2px; }
 @media (max-width: 1279px) { .logo { gap: 14px; } .logoImage { width: 80px; height: 80px; } }

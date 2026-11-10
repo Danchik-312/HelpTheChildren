@@ -87,9 +87,9 @@ export default function Header() {
           <Link className={styles.logo} to="/" aria-label="Help The Children - SDK, главная" onClick={closePanel}>
             <span className={styles.logoFrame}><img className={styles.logoImage} src={logo} alt="" /></span>
             <span className={styles.organizationName}>
-              <span>Помощь детям - СДК</span>
-              <span>Help The Children - SDK</span>
-              <span>Балдарга жардам - СДК</span>
+              <span>Помощь детям - СКД</span>
+              <span>Help The Children - SKD</span>
+              <span>Балдарга жардам - СКД</span>
             </span>
           </Link>
         </div>

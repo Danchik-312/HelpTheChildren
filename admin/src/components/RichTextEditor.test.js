@@ -2,17 +2,22 @@ import { vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import RichTextEditor from './RichTextEditor';
 
-vi.mock('@tiptap/extension-image', () => ({ default: { extend: () => ({ configure: () => ({}) }) } }));
+vi.mock('@tiptap/extension-image', () => {
+  const image = { extend: () => image, configure: () => image };
+  return { default: image };
+});
 vi.mock('@tiptap/extension-placeholder', () => ({ default: { configure: () => ({}) } }));
 vi.mock('@tiptap/starter-kit', () => ({ default: { configure: () => ({}) } }));
 vi.mock('@tiptap/react', () => ({
   EditorContent: ({ editor }) => <div>{editor.document.content[0].content[0].text}</div>,
   NodeViewWrapper: ({ children }) => <div>{children}</div>,
   ReactNodeViewRenderer: component => component,
+  useEditorState: ({ editor, selector }) => selector({ editor }),
   useEditor: options => {
     const editor = {
       document: options.content,
-      getJSON: () => editor.document,
+      state: { selection: { from: 1, to: 1 } },
+      getJSON: () => structuredClone(editor.document),
       getAttributes: () => ({}),
       isActive: () => false,
       setEditable: vi.fn(),

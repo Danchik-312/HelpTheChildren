@@ -23,7 +23,8 @@
 .highlightBlock {
   --home-color-surface: var(--home-color-highlight);
   --color-text-primary: var(--color-on-accent);
-  --color-text-secondary: var(--color-on-accent);
+  --color-text-secondary: var(--color-secondary-on-accent, var(--color-on-accent));
+  --color-heading: var(--color-heading-on-accent, var(--color-on-accent));
   --color-primary: var(--color-on-accent);
   --color-primary-hover: var(--color-on-accent);
   --color-on-primary: var(--color-accent);

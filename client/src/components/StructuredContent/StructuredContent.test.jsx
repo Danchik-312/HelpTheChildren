@@ -40,6 +40,27 @@ describe('StructuredContent', () => {
     expect(screen.getByRole('link', { name: 'Ссылка' })).toHaveAttribute('href', '/about');
   });
 
+  test('renders safe typography inside a link and ignores injected CSS attributes', () => {
+    render(<StructuredContent content={{ type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Оформленная ссылка', marks: [
+        { type: 'link', attrs: { href: '/about' } },
+        { type: 'textColor', attrs: { color: '#DC6601' } },
+        { type: 'fontFamily', attrs: { family: 'verdana' } },
+        { type: 'italic' },
+      ] }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Обычный текст', marks: [
+        { type: 'textColor', attrs: { color: '#DC6601', style: 'position: fixed' } },
+        { type: 'fontFamily', attrs: { family: 'var(--attack)' } },
+      ] }] },
+    ] }} />);
+    const text = screen.getByText('Оформленная ссылка');
+    expect(text.closest('a')).toHaveAttribute('href', '/about');
+    expect(text.closest('em')).toBeInTheDocument();
+    expect(text.style.color).toBe('rgb(220, 102, 1)');
+    expect(text.style.fontFamily).toBe('Verdana, Geneva, sans-serif');
+    expect(screen.getByText('Обычный текст')).not.toHaveAttribute('style');
+  });
+
   test('fails closed for unknown nodes, injected attrs, unsafe links and untrusted image URLs', () => {
     const { container } = render(<StructuredContent content={{ type: 'doc', content: [
       { type: 'paragraph', content: [{ type: 'text', text: '<img src=x onerror=alert(1)>' }] },

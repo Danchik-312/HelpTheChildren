@@ -63,7 +63,7 @@ function mapContent(resource, item) {
   const kindLabel = publicationKinds[item.kind] || projectCategories[item.kind] || '';
   return {
     ...item,
-    to: resource === 'generalPages' && item.slug === 'partners' ? '/partners' : item.to || item.href || (pageGroups[resource] ? `${resource === 'helpMethods' ? '/give-help' : resource === 'getHelpDirections' ? '/get-help' : resource === 'generalPages' ? '/information' : '/who-we'}/${item.slug}` : undefined),
+    to: ((resource === 'generalPages' && item.slug === 'partners') || (resource === 'organizationSections' && item.slug === 'nashi-partnery')) ? '/partners' : item.to || item.href || (pageGroups[resource] ? `${resource === 'helpMethods' ? '/give-help' : resource === 'getHelpDirections' ? '/get-help' : resource === 'generalPages' ? '/information' : '/who-we'}/${item.slug}` : undefined),
     title: resource === 'children' ? displayName : item.title,
     name: displayName, description, disease: item.approvedHealthSummary || '', age: item.publicAgeLabel || '',
     kind: item.kind, kindLabel, categories, categoryNames: categories.map(category => category.name),
@@ -108,6 +108,10 @@ export const contentRepository = {
   async homepage() { const data = await getJson('/public/homepage'); return data?.items || []; },
   async navigation() { const data = await getJson('/public/navigation'); return (data?.items || []).filter(item => isSafeAppRoute(item.url)).map(item => ({ title: item.label, to: item.url })); },
   async findBySlug(collection, slug) {
+    if (collection === 'partners') {
+      return await this.findBySlug('organizationSections', 'nashi-partnery')
+        ?? this.findBySlug('generalPages', 'partners');
+    }
     if (collection === 'hero') return (await this.list(collection)).find(item => item.slug === slug) ?? null;
     const endpoint = endpointFor[collection];
     if (!endpoint) throw new Error(`Unknown content collection: ${collection}`);

@@ -30,7 +30,19 @@ test('accepts valid Tiptap JSON with safe formatting, links and media references
     type: 'doc',
     content: [
       { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Заголовок', marks: [{ type: 'bold' }] }] },
-      { type: 'paragraph', content: [{ type: 'text', text: 'Подробнее', marks: [{ type: 'link', attrs: { href: '/projects/help', target: null, rel: null, class: null } }] }] },
+      {
+        type: 'paragraph',
+        content: [{
+          type: 'text',
+          text: 'Подробнее',
+          marks: [
+            { type: 'bold' },
+            { type: 'link', attrs: { href: '/projects/help', target: null, rel: null, class: null } },
+            { type: 'textColor', attrs: { color: '#DC6601' } },
+            { type: 'fontFamily', attrs: { family: 'times-new-roman' } },
+          ],
+        }],
+      },
       { type: 'image', attrs: { mediaId, alt: 'Описание', title: null } },
       { type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Пункт', marks: [{ type: 'italic' }] }] }] }] },
     ],
@@ -42,6 +54,26 @@ test('accepts valid Tiptap JSON with safe formatting, links and media references
 test('keeps safe compatibility with legacy paragraph fixtures', async () => {
   await request(app).post('/publication').send({ ...validBase, body: [] }).expect(200);
   await request(app).post('/publication').send({ ...validBase, body: [{ type: 'paragraph', text: 'Старый безопасный текст' }] }).expect(200);
+});
+
+test('rejects arbitrary CSS, raw style attributes and duplicate typography marks', async () => {
+  const color = { type: 'textColor', attrs: { color: '#DC6601' } };
+  const cases = [
+    [[{ type: 'textColor', attrs: { color: '#abc' } }], '0.attrs.color'],
+    [[{ type: 'textColor', attrs: { color: 'var(--color)' } }], '0.attrs.color'],
+    [[{ type: 'textColor', attrs: { color: null } }], '0.attrs.color'],
+    [[{ type: 'textColor', attrs: { color: '#DC6601', style: 'color:red' } }], '0.attrs.style'],
+    [[{ type: 'fontFamily', attrs: { family: 'url(https://example.org/font)' } }], '0.attrs.family'],
+    [[{ type: 'fontFamily', attrs: { family: 'expression(alert(1))' } }], '0.attrs.family'],
+    [[{ type: 'fontFamily', attrs: { family: 'constructor' } }], '0.attrs.family'],
+    [[{ type: 'fontFamily', attrs: { family: 'arial' }, style: 'font-size:300px' }], '0.style'],
+    [[color, color], '1.type'],
+  ];
+  for (const [marks, field] of cases) {
+    const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Текст', marks }] }] };
+    const response = await request(app).post('/publication').send({ ...validBase, body }).expect(400);
+    assert.ok(response.body.error.fields[`body.content.0.content.0.marks.${field}`]);
+  }
 });
 
 test('the same structured body validation protects stories and pages', () => {

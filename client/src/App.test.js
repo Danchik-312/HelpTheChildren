@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
 import { children, publications } from './data/content';
@@ -84,4 +84,29 @@ describe('application routes', () => {
     expect(await screen.findByRole('heading', { name: 'Страница не найдена' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /вернуться на главную/i })).toHaveAttribute('href', '/');
   });
+});
+
+test('homepage partner link opens the real partner route instead of the volunteer 404', async () => {
+  const original = global.fetch;
+  global.fetch = vi.fn(async input => {
+    const url = new URL(input);
+    if (url.pathname.endsWith('/public/pages/ABOUT/nashi-partnery')) {
+      return { ok: true, json: async () => ({ data: {
+        id: 'partners', title: 'Наши партнеры', slug: 'nashi-partnery', group: 'ABOUT',
+        body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '• Проверенный партнёр' }] }] },
+      } }) };
+    }
+    return original(input);
+  });
+  const { container } = renderRoute('/');
+  const block = await waitFor(() => {
+    const section = container.querySelector('#friends');
+    expect(section).not.toBeNull();
+    return section;
+  });
+  const link = within(block).getByRole('link', { name: 'Узнать подробнее →' });
+  expect(link).toHaveAttribute('href', '/partners');
+  fireEvent.click(link);
+  expect(await screen.findByText('Проверенный партнёр')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Страница не найдена' })).not.toBeInTheDocument();
 });

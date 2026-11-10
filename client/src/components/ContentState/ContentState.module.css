@@ -9,7 +9,7 @@
   border-top: 1px solid currentColor;
   padding: 28px 0 0 84px;
   color: var(--color-text-secondary);
-  font: 500 30px/40px var(--font-editorial);
+  font: 500 30px/40px var(--font-secondary, var(--font-editorial));
   letter-spacing: -.025em;
 }
 

@@ -77,3 +77,24 @@ test('shows the specific validation error for the information page slug', async 
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Slug — Используйте латинские буквы');
 });
+
+test('partner editor saves the changed body with the current version through the page API', async () => {
+  const page = { ...story, group: 'ABOUT', slug: 'nashi-partnery', title: 'Наши партнеры', description: '',
+    body: { type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: '• Партнёр' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Спасибо!' }] },
+    ] } };
+  pagesApi.get.mockResolvedValue(page);
+  pagesApi.update.mockImplementation((_id, payload) => Promise.resolve({ ...page, ...payload, version: 4 }));
+  render(<ContentFormPage resource="pages" />);
+  fireEvent.change(await screen.findByLabelText('Название партнёра'), { target: { value: 'Новое имя' } });
+  expect(screen.getByText('Есть несохранённые изменения')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
+  await waitFor(() => expect(pagesApi.update).toHaveBeenLastCalledWith('story-1', expect.objectContaining({
+    version: 3, body: { type: 'doc', content: [
+      { type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'Новое имя' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Спасибо!' }] },
+    ] },
+  })));
+  await waitFor(() => expect(screen.queryByText('Есть несохранённые изменения')).not.toBeInTheDocument());
+});
