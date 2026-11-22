@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import StructuredContent from './StructuredContent';
 
@@ -16,6 +15,17 @@ describe('StructuredContent', () => {
     expect(screen.getByText('Цитата').closest('blockquote')).toBeInTheDocument();
   });
 
+  test.each([null, 'I'])('renders a Tiptap numbered list with type %s', type => {
+    render(<StructuredContent content={{ type: 'doc', content: [{
+      type: 'orderedList', attrs: { start: 3, type },
+      content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Пункт' }] }] }],
+    }] }} />);
+    const list = screen.getByRole('list');
+    expect(list).toHaveAttribute('start', '3');
+    if (type) expect(list).toHaveAttribute('type', type);
+    else expect(list).not.toHaveAttribute('type');
+  });
+
   test('renders inline media via the public media route with alt text and responsive image class', () => {
     const mediaId = 'd9428888-122b-4a3d-9a54-4f4b1f5e39aa';
     const { container } = render(<StructuredContent content={{ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'image', attrs: { mediaId, alt: 'Ребёнок рисует' } }] }] }} />);
@@ -28,6 +38,27 @@ describe('StructuredContent', () => {
   test('renders links accepted by backend when nullable Tiptap attrs are null', () => {
     render(<StructuredContent content={{ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ссылка', marks: [{ type: 'link', attrs: { href: '/about', target: null, rel: null, class: null } }] }] }] }} />);
     expect(screen.getByRole('link', { name: 'Ссылка' })).toHaveAttribute('href', '/about');
+  });
+
+  test('renders safe typography inside a link and ignores injected CSS attributes', () => {
+    render(<StructuredContent content={{ type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Оформленная ссылка', marks: [
+        { type: 'link', attrs: { href: '/about' } },
+        { type: 'textColor', attrs: { color: '#DC6601' } },
+        { type: 'fontFamily', attrs: { family: 'verdana' } },
+        { type: 'italic' },
+      ] }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Обычный текст', marks: [
+        { type: 'textColor', attrs: { color: '#DC6601', style: 'position: fixed' } },
+        { type: 'fontFamily', attrs: { family: 'var(--attack)' } },
+      ] }] },
+    ] }} />);
+    const text = screen.getByText('Оформленная ссылка');
+    expect(text.closest('a')).toHaveAttribute('href', '/about');
+    expect(text.closest('em')).toBeInTheDocument();
+    expect(text.style.color).toBe('rgb(220, 102, 1)');
+    expect(text.style.fontFamily).toBe('Verdana, Geneva, sans-serif');
+    expect(screen.getByText('Обычный текст')).not.toHaveAttribute('style');
   });
 
   test('fails closed for unknown nodes, injected attrs, unsafe links and untrusted image URLs', () => {

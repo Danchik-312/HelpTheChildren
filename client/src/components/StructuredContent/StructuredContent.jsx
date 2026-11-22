@@ -1,7 +1,8 @@
 import React from 'react';
+import { fontStack, isTextColor } from '../../services/textTypography';
 import styles from './StructuredContent.module.css';
 
-const API_BASE_URL = (process.env.REACT_APP_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '');
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SAFE_LINK_SCHEMES = /^(?:https:\/\/|mailto:|\/)/i;
 const NODE_KEYS = {
@@ -33,10 +34,27 @@ function imageSource(attrs) {
     : null;
 }
 
+function readTypographyMark(mark) {
+  if (!onlyKeys(mark, ['type', 'attrs'])) return null;
+  const { type, attrs } = mark;
+  if (type === 'textColor' && onlyKeys(attrs, ['color'])
+    && isTextColor(attrs.color)) {
+    return { color: attrs.color };
+  }
+  if (type === 'fontFamily' && onlyKeys(attrs, ['family'])) {
+    const fontFamily = fontStack(attrs.family);
+    if (fontFamily) return { fontFamily };
+  }
+  return null;
+}
+
 function applyMarks(children, marks) {
   if (marks === undefined) return children;
   if (!Array.isArray(marks) || marks.length > 8) return null;
+  const typography = Object.assign({}, ...marks.map(readTypographyMark));
+  const text = Object.keys(typography).length ? <span style={typography}>{children}</span> : children;
   return marks.reduce((result, mark) => {
+    if (mark?.type === 'textColor' || mark?.type === 'fontFamily') return result;
     if (!mark || !['bold', 'italic', 'link'].includes(mark.type)) return null;
     if (mark.type === 'bold' || mark.type === 'italic') {
       if (!onlyKeys(mark, ['type'])) return null;
@@ -46,7 +64,7 @@ function applyMarks(children, marks) {
     const href = safeHref(mark.attrs.href);
     if (!href || (mark.attrs.target != null && !['_self', '_blank'].includes(mark.attrs.target)) || (mark.attrs.class != null)) return null;
     return <a href={href} target={mark.attrs.target === '_blank' ? '_blank' : undefined} rel={mark.attrs.target === '_blank' ? 'noopener noreferrer' : undefined}>{result}</a>;
-  }, children);
+  }, text);
 }
 
 function renderNode(node, key) {
@@ -62,8 +80,10 @@ function renderNode(node, key) {
     }
     case 'bulletList': return <ul key={key}>{children}</ul>;
     case 'orderedList': {
-      if (node.attrs !== undefined && (!onlyKeys(node.attrs, ['start']) || !Number.isInteger(node.attrs.start) || node.attrs.start < 1 || node.attrs.start > 1_000_000)) return null;
-      return <ol key={key} start={node.attrs?.start}>{children}</ol>;
+      if (node.attrs !== undefined && (!onlyKeys(node.attrs, ['start', 'type']) || !Number.isInteger(node.attrs.start) || node.attrs.start < 1 || node.attrs.start > 1_000_000)) return null;
+      const type = node.attrs?.type;
+      if (type != null && !['1', 'a', 'A', 'i', 'I'].includes(type)) return null;
+      return <ol key={key} start={node.attrs?.start} type={type ?? undefined}>{children}</ol>;
     }
     case 'listItem': return <li key={key}>{children}</li>;
     case 'blockquote': return <blockquote key={key}>{children}</blockquote>;

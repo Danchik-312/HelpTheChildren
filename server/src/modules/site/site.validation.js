@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { structuredContentSchema } from '../content/structured-content.validation.js';
+import { fontFamilies, structuredContentSchema } from '../content/structured-content.validation.js';
 
 export function isSafeContactHref(value) {
+  if (typeof value !== 'string' || /[\u0000-\u001f\u007f\\]/.test(value)) return false;
   if (value.startsWith('/')) return !value.startsWith('//');
   try {
     const url = new URL(value);
@@ -14,7 +15,22 @@ export function isSafeContactHref(value) {
 
 const safeContactHref = z.string().trim().max(1000).refine(isSafeContactHref, 'Ссылка должна быть внутренней или использовать HTTPS, mailto либо tel.');
 
+const hexColor = z.string()
+  .regex(/^#[0-9a-f]{6}$/i, 'Цвет должен быть в формате #RRGGBB.')
+  .transform(value => value.toUpperCase());
+const fontFamily = z.enum(fontFamilies);
+
 export const organizationSchema = z.object({
+  brandColor: hexColor.optional(),
+  accentColor: hexColor.optional(),
+  textColor: hexColor.nullable().optional(),
+  headingColor: hexColor.nullable().optional(),
+  secondaryTextColor: hexColor.nullable().optional(),
+  bodyFont: fontFamily.nullable().optional(),
+  headingFont: fontFamily.nullable().optional(),
+  secondaryFont: fontFamily.nullable().optional(),
+  headerFooterTextColor: hexColor.nullable().optional(),
+  headerFooterFont: fontFamily.nullable().optional(),
   displayName: z.string().trim().min(1).max(200),
   shortDescription: z.string().trim().max(1000).nullable().optional(),
   description: structuredContentSchema.nullable().optional(),

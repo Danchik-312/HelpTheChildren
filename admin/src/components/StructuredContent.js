@@ -1,11 +1,14 @@
 import { Fragment } from 'react';
+import styles from './StructuredContent.module.css';
 import PrivateMediaPreview from './PrivateMediaPreview';
 import { safeImageAttrs, safeLinkHref } from './contentSafety';
+import { readTypographyMark } from './textTypography';
 
 function renderText(node, key) {
   if (typeof node.text !== 'string') return null;
-  let result = node.text;
   const marks = Array.isArray(node.marks) ? node.marks : [];
+  const typography = Object.assign({}, ...marks.map(mark => mark && readTypographyMark(mark)));
+  let result = Object.keys(typography).length ? <span style={typography}>{node.text}</span> : node.text;
   marks.forEach((mark, index) => {
     if (mark?.type === 'bold') result = <strong key={`${key}-bold-${index}`}>{result}</strong>;
     if (mark?.type === 'italic') result = <em key={`${key}-italic-${index}`}>{result}</em>;
@@ -28,7 +31,7 @@ function renderNode(node, key) {
   if (node.type === 'paragraph') return <p key={key}>{childrenOf(node, key)}</p>;
   if (node.type === 'heading') {
     const level = Number(node.attrs?.level);
-    if (![2, 3, 4].includes(level)) return null;
+    if (!Number.isInteger(level) || level < 1 || level > 6) return null;
     const Heading = `h${level}`;
     return <Heading key={key}>{childrenOf(node, key)}</Heading>;
   }
@@ -39,7 +42,7 @@ function renderNode(node, key) {
   if (node.type === 'image') {
     const attrs = safeImageAttrs(node.attrs);
     if (!attrs) return null;
-    return <PrivateMediaPreview key={key} media={{ id: attrs.mediaId, kind: 'IMAGE', defaultAlt: attrs.alt }} alt={attrs.alt} />;
+    return <PrivateMediaPreview key={key} media={{ id: attrs.mediaId, kind: 'IMAGE', defaultAlt: attrs.alt }} alt={attrs.alt} className={styles.image} />;
   }
   return null;
 }
@@ -48,5 +51,5 @@ export default function StructuredContent({ value }) {
   const nodes = value?.type === 'doc' && Array.isArray(value.content) ? value.content : [];
   const rendered = nodes.map((node, index) => renderNode(node, `content-${index}`)).filter(Boolean);
   if (!rendered.length) return <p>Содержимое пока не добавлено.</p>;
-  return <div>{rendered}</div>;
+  return <div className={styles.content}>{rendered}</div>;
 }

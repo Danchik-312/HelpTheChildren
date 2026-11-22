@@ -7,6 +7,9 @@ const MAX_TEXT_NODE_LENGTH = 50_000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BLOCK_TYPES = new Set(['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'image']);
 const INLINE_TYPES = new Set(['text', 'hardBreak', 'image']);
+export const fontFamilies = Object.freeze(['arial', 'georgia', 'times-new-roman', 'verdana', 'tahoma', 'system']);
+const FONT_FAMILIES = new Set(fontFamilies);
+const MARK_TYPES = new Set(['bold', 'italic', 'link', 'textColor', 'fontFamily']);
 
 function isPlainObject(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -50,23 +53,42 @@ function validateMarks(marks, context, path) {
       addIssue(context, markPath, 'Некорректная отметка форматирования.');
       return;
     }
-    if (!['bold', 'italic', 'link'].includes(mark.type)) {
+    if (!MARK_TYPES.has(mark.type)) {
       addIssue(context, [...markPath, 'type'], `Форматирование «${mark.type}» не разрешено.`);
       return;
     }
     if (seen.has(mark.type)) addIssue(context, [...markPath, 'type'], 'Форматирование не должно повторяться.');
     seen.add(mark.type);
 
-    if (mark.type !== 'link') {
+    if (mark.type === 'bold' || mark.type === 'italic') {
       hasOnlyKeys(mark, new Set(['type']), context, markPath);
       return;
     }
 
     hasOnlyKeys(mark, new Set(['type', 'attrs']), context, markPath);
+    const attrsPath = [...markPath, 'attrs'];
     if (!isPlainObject(mark.attrs)) {
-      addIssue(context, [...markPath, 'attrs'], 'Для ссылки нужны безопасные атрибуты.');
+      addIssue(context, attrsPath, mark.type === 'link'
+        ? 'Для ссылки нужны безопасные атрибуты.'
+        : 'Для форматирования нужны безопасные атрибуты.');
       return;
     }
+
+    if (mark.type === 'textColor') {
+      hasOnlyKeys(mark.attrs, new Set(['color']), context, attrsPath);
+      if (typeof mark.attrs.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(mark.attrs.color)) {
+        addIssue(context, [...attrsPath, 'color'], 'Цвет должен быть в формате #RRGGBB.');
+      }
+      return;
+    }
+    if (mark.type === 'fontFamily') {
+      hasOnlyKeys(mark.attrs, new Set(['family']), context, attrsPath);
+      if (!FONT_FAMILIES.has(mark.attrs.family)) {
+        addIssue(context, [...attrsPath, 'family'], 'Выберите шрифт из списка разрешённых.');
+      }
+      return;
+    }
+
     hasOnlyKeys(mark.attrs, new Set(['href', 'target', 'rel', 'class']), context, [...markPath, 'attrs']);
     if (!isSafeLink(mark.attrs.href)) addIssue(context, [...markPath, 'attrs', 'href'], 'Разрешены внутренние ссылки, HTTPS и mailto.');
     if (mark.attrs.target !== undefined && mark.attrs.target !== null && !['_self', '_blank'].includes(mark.attrs.target)) {
@@ -163,7 +185,10 @@ function validateNode(node, context, path, state, depth, expected) {
   if (nodeType === 'orderedList' && node.attrs !== undefined) {
     if (!isPlainObject(node.attrs)) addIssue(context, [...path, 'attrs'], 'Атрибуты списка некорректны.');
     else {
-      hasOnlyKeys(node.attrs, new Set(['start']), context, [...path, 'attrs']);
+      hasOnlyKeys(node.attrs, new Set(['start', 'type']), context, [...path, 'attrs']);
+      if (node.attrs.type != null && !['1', 'a', 'A', 'i', 'I'].includes(node.attrs.type)) {
+        addIssue(context, [...path, 'attrs', 'type'], 'Тип нумерации списка некорректен.');
+      }
       if (!Number.isInteger(node.attrs.start) || node.attrs.start < 1 || node.attrs.start > 1_000_000) addIssue(context, [...path, 'attrs', 'start'], 'Начальный номер списка некорректен.');
     }
   }

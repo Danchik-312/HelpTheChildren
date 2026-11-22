@@ -16,15 +16,20 @@ export const isSafeContactHref = value => !value || /^(https?:\/\/|mailto:|tel:|
 
 export const textToDocument = text => ({
   type: 'doc',
-  content: String(text || '').split(/\n+/).filter(Boolean).map(value => ({ type: 'paragraph', content: [{ type: 'text', text: value }] })),
+  content: text.split('\n').map(value => value
+    ? { type: 'paragraph', content: [{ type: 'text', text: value }] }
+    : { type: 'paragraph' }),
 });
 
 export const documentToText = document => {
-  if (!document || typeof document !== 'object') return '';
   const read = node => {
     if (!node || typeof node !== 'object') return '';
-    if (node.type === 'text') return typeof node.text === 'string' ? node.text : '';
-    return Array.isArray(node.content) ? node.content.map(read).join(node.type === 'doc' ? '\n' : '') : '';
+    if (node.type === 'hardBreak') return '\n';
+    if (typeof node.text === 'string') return node.text;
+    if (!Array.isArray(node.content)) return '';
+    const inline = node.type === 'paragraph' || node.type === 'heading';
+    return node.content.map(read).join(inline ? '' : '\n');
   };
-  return read(document);
+  const text = Array.isArray(document) ? document.map(read).join('\n') : read(document);
+  return text.replace(/\r\n?/g, '\n');
 };

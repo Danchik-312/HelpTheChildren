@@ -510,15 +510,25 @@ model HeroSlide {
 }
 
 model OrganizationProfile {
-  id               String   @id @default("main")
-  displayName      String
-  shortDescription String?
-  description      Json?
-  logoPath         String?
-  updatedById      String   @db.Uuid
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  updatedBy        User     @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+  id                    String   @id @default("main")
+  displayName           String
+  shortDescription      String?
+  description           Json?
+  logoPath              String?
+  brandColor            String   @default("#DC6601")
+  accentColor           String   @default("#BFFF00")
+  textColor             String?
+  headingColor          String?
+  secondaryTextColor    String?
+  bodyFont              String?
+  headingFont           String?
+  secondaryFont         String?
+  headerFooterTextColor String?
+  headerFooterFont      String?
+  updatedById           String   @db.Uuid
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  updatedBy             User     @relation(fields: [updatedById], references: [id], onDelete: Restrict)
 }
 
 model ContactEntry {

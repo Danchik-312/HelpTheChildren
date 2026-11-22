@@ -1,0 +1,2 @@
+.content { min-width: 0; overflow-wrap: anywhere; }
+.image { display: block; max-width: 100%; width: auto; height: auto; max-height: 400px; margin-block: 16px; object-fit: contain; }

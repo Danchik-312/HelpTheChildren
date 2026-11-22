@@ -1,0 +1,32 @@
+.page {
+  --home-color-highlight: var(--color-accent);
+  --home-color-primary: var(--home-color-highlight);
+  --home-color-surface: var(--color-surface);
+
+  background: var(--home-color-surface);
+}
+
+.page > section {
+  --color-on-primary: #231b16;
+  --color-border-light: rgb(35 27 22 / 48%);
+}
+
+.surfaceBlock, .highlightBlock {
+  --home-section-text: var(--color-text-primary);
+  --home-section-border: var(--color-border);
+  --home-color-primary: var(--home-color-surface);
+  background: var(--home-color-surface);
+  color: var(--color-text-primary);
+}
+
+.surfaceBlock { --home-color-surface: var(--color-surface); }
+.highlightBlock {
+  --home-color-surface: var(--home-color-highlight);
+  --color-text-primary: var(--color-on-accent);
+  --color-text-secondary: var(--color-secondary-on-accent, var(--color-on-accent));
+  --color-heading: var(--color-heading-on-accent, var(--color-on-accent));
+  --color-primary: var(--color-on-accent);
+  --color-primary-hover: var(--color-on-accent);
+  --color-on-primary: var(--color-accent);
+  --color-border: color-mix(in srgb, var(--color-on-accent) 48%, transparent);
+}

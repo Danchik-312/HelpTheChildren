@@ -104,6 +104,10 @@ test('site validation rejects scriptable contact links and arbitrary organizatio
   assert.equal(contactSchema.safeParse(contact).success, false);
   assert.equal(contactSchema.safeParse({ ...contact, href: 'https://example.org/profile' }).success, true);
   assert.equal(contactSchema.safeParse({ ...contact, href: 'https://user:password@example.org/profile' }).success, false);
+  for (const href of ['/\\example.org/profile', '/\t/example.org/profile']) {
+    assert.equal(contactSchema.safeParse({ ...contact, href }).success, false);
+    assert.equal(contactPatchSchema.safeParse({ href }).success, false);
+  }
   assert.equal(organizationSchema.safeParse({ displayName: 'Фонд', description: { type: 'doc', content: [{ type: 'html', attrs: { html: '<script>alert(1)</script>' } }] } }).success, false);
 });
 
@@ -118,9 +122,111 @@ test('contact PATCH preserves omitted flags and accepts an explicit false', () =
 test('public site response neutralizes unsafe legacy links and organization content', () => {
   const result = sanitizePublicSiteData({
     organization: { displayName: 'Фонд', description: { html: '<script>alert(1)</script>' } },
-    contacts: [{ id: 'contact-id', href: 'javascript:alert(1)' }],
+    contacts: [
+      { id: 'contact-id', href: 'javascript:alert(1)' },
+      { id: 'escaped-contact', href: '/\\example.org/profile' },
+      { id: 'control-contact', href: '/\t/example.org/profile' },
+      { id: 'valid-contact', href: 'https://example.org/profile' },
+    ],
     blocks: [],
   });
   assert.equal(result.organization.description, null);
-  assert.equal(result.contacts[0].href, null);
+  assert.deepEqual(result.contacts.map(contact => contact.href), [null, null, null, 'https://example.org/profile']);
+});
+
+test('organization colors use normalized six-digit HEX and remain optional', () => {
+  const organization = { displayName: 'Фонд' };
+  assert.deepEqual(organizationSchema.parse(organization), organization);
+  assert.deepEqual(organizationSchema.parse({ ...organization, brandColor: '#0a1b2c', accentColor: '#fedcba', textColor: '#16254a' }), {
+    ...organization, brandColor: '#0A1B2C', accentColor: '#FEDCBA', textColor: '#16254A',
+  });
+  assert.equal(organizationSchema.parse({ ...organization, textColor: null }).textColor, null);
+  for (const value of ['#abc', '#12345678', '#12zzff', 'url(example.test)', null]) {
+    assert.equal(organizationSchema.safeParse({ ...organization, brandColor: value }).success, false);
+    assert.equal(organizationSchema.safeParse({ ...organization, accentColor: value }).success, false);
+  }
+  assert.equal(organizationSchema.safeParse({ ...organization, textColor: 'var(--color)' }).success, false);
+});
+
+test('organization typography accepts only known font keys and six-digit colors', () => {
+  const base = { displayName: 'Фонд' };
+  assert.deepEqual(organizationSchema.parse({
+    ...base, headingColor: '#16254a', secondaryTextColor: '#415263',
+    bodyFont: 'tahoma', headingFont: 'georgia', secondaryFont: null,
+  }), {
+    ...base, headingColor: '#16254A', secondaryTextColor: '#415263',
+    bodyFont: 'tahoma', headingFont: 'georgia', secondaryFont: null,
+  });
+  for (const field of ['bodyFont', 'headingFont', 'secondaryFont', 'headerFooterFont']) {
+    assert.equal(organizationSchema.safeParse({ ...base, [field]: 'url(example.test)' }).success, false);
+  }
+  for (const field of ['headingColor', 'secondaryTextColor', 'headerFooterTextColor']) {
+    assert.equal(organizationSchema.safeParse({ ...base, [field]: '#123' }).success, false);
+  }
+});
+
+test('site settings persist typography through the audited update and expose it publicly', async t => {
+  const { Prisma } = await import('@prisma/client');
+  const { prisma } = await import('../src/db/prisma.js');
+  const user = { id: 'admin-id' };
+  const { updateOrganization, publicGet } = await import('../src/modules/site/site.service.js');
+  const typography = {
+    textColor: '#16254A', headingColor: '#123456', secondaryTextColor: '#415263',
+    bodyFont: 'tahoma', headingFont: 'georgia', secondaryFont: 'verdana',
+    headerFooterTextColor: '#234F33', headerFooterFont: 'arial',
+  };
+  const input = organizationSchema.parse({ displayName: 'Фонд', brandColor: '#0a1b2c', accentColor: '#fedcba', ...typography });
+  const description = {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{
+      type: 'text', text: 'Описание', marks: [
+        { type: 'textColor', attrs: { color: '#DC6601' } },
+        { type: 'fontFamily', attrs: { family: 'georgia' } },
+      ],
+    }] }],
+  };
+  let stored = { id: 'main', displayName: 'Фонд', brandColor: '#DC6601', accentColor: '#BFFF00' };
+  const audits = [];
+  function stub(target, key, implementation) {
+    const original = target[key];
+    target[key] = implementation;
+    t.after(() => { target[key] = original; });
+  }
+  stub(prisma, '$transaction', async query => Array.isArray(query)
+    ? Promise.all(query)
+    : query({
+      organizationProfile: {
+        upsert: async ({ update }) => {
+          stored = { ...stored, ...update };
+          if (stored.description === Prisma.DbNull) stored.description = null;
+          return stored;
+        },
+      },
+      auditLog: { create: async ({ data }) => audits.push(data) },
+    }));
+  stub(prisma.organizationProfile, 'findUnique', async ({ select }) =>
+    Object.fromEntries(Object.keys(select).map(key => [key, stored[key]])));
+  stub(prisma.contactEntry, 'findMany', async () => []);
+  stub(prisma.homeBlock, 'findMany', async () => []);
+
+  await updateOrganization(organizationSchema.parse({ ...input, description }), user, 'request-id');
+  await updateOrganization(organizationSchema.parse({ displayName: 'Новое название' }), user, 'next-request');
+  const { organization } = await publicGet();
+  assert.equal(organization.displayName, 'Новое название');
+  assert.equal(organization.brandColor, '#0A1B2C');
+  assert.equal(organization.accentColor, '#FEDCBA');
+  for (const [key, value] of Object.entries(typography)) assert.equal(organization[key], value);
+  assert.deepEqual(organization.description, description);
+  assert.equal(organization.updatedById, undefined);
+  assert.equal(audits.length, 2);
+  assert.equal(audits[0].actorId, user.id);
+  const cleared = await updateOrganization(
+    organizationSchema.parse({ displayName: 'Новое название', description: null, textColor: null, headingFont: null }),
+    user,
+    'clear-description',
+  );
+  assert.equal(cleared.description, null);
+  assert.equal(cleared.textColor, null);
+  assert.equal(cleared.headingFont, null);
+  assert.equal(cleared.secondaryFont, 'verdana');
 });
